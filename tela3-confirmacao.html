@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Confirmação — Refeitório Scanner</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js"></script>
+<style>
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --border: rgba(255,255,255,0.07);
+    --accent: #58a6ff;
+    --green: #3dd68c;
+    --orange: #f0a500;
+    --danger: #f85149;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --dim: #30363d;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100dvh;
+    display: flex; flex-direction: column;
+  }
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none; z-index: 0;
+  }
+  .page { position: relative; z-index: 1; flex: 1; display: flex; flex-direction: column; max-width: 480px; margin: 0 auto; width: 100%; padding-bottom: 32px; }
+
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(13,17,23,0.9);
+    backdrop-filter: blur(12px);
+    position: sticky; top: 0; z-index: 10;
+  }
+  .topbar-left { display: flex; align-items: center; gap: 10px; }
+  .tela-tag { font-family: 'DM Mono', monospace; font-size: 10px; font-weight: 500; color: var(--accent); background: rgba(88,166,255,0.1); border: 1px solid rgba(88,166,255,0.2); border-radius: 4px; padding: 3px 8px; letter-spacing: 0.08em; text-transform: uppercase; }
+  .tela-nome { font-family: 'Bebas Neue', sans-serif; font-size: 20px; letter-spacing: 0.05em; }
+  .live-badge { display: flex; align-items: center; gap: 5px; font-family: 'DM Mono', monospace; font-size: 10px; color: var(--accent); }
+  .live-dot { width: 6px; height: 6px; background: var(--accent); border-radius: 50%; animation: pulse 1.5s ease infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  .escola-strip { padding: 8px 20px; font-family: 'DM Mono', monospace; font-size: 10px; color: var(--dim); letter-spacing: 0.06em; border-bottom: 1px solid var(--border); }
+
+  /* Câmera */
+  .cam-wrap { position: relative; background: #000; overflow: hidden; display: none; }
+  .cam-wrap.active { display: block; }
+  #camVideo { width: 100%; display: block; max-height: 260px; object-fit: cover; }
+  .cam-overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
+  .cam-frame { width: 180px; height: 180px; border: 2px solid var(--accent); border-radius: 18px; box-shadow: 0 0 0 9999px rgba(0,0,0,0.5), 0 0 30px rgba(88,166,255,0.2); position: relative; animation: framePulse 2s ease-in-out infinite; }
+  @keyframes framePulse { 0%,100%{box-shadow:0 0 0 9999px rgba(0,0,0,0.5),0 0 20px rgba(88,166,255,0.1)} 50%{box-shadow:0 0 0 9999px rgba(0,0,0,0.5),0 0 40px rgba(88,166,255,0.3)} }
+  .cam-frame::before, .cam-frame::after { content: ''; position: absolute; width: 22px; height: 22px; border-color: var(--accent); border-style: solid; }
+  .cam-frame::before { top: -2px; left: -2px; border-width: 3px 0 0 3px; border-radius: 4px 0 0 0; }
+  .cam-frame::after  { bottom: -2px; right: -2px; border-width: 0 3px 3px 0; border-radius: 0 0 4px 0; }
+  .scan-line { position: absolute; left: 4px; right: 4px; height: 2px; background: linear-gradient(90deg, transparent, var(--accent), transparent); animation: scan 2s ease-in-out infinite; }
+  @keyframes scan { 0%{top:8%} 50%{top:85%} 100%{top:8%} }
+  .cam-hint { font-family: 'DM Mono', monospace; font-size: 11px; color: rgba(255,255,255,0.5); margin-top: 110px; }
+
+  .cam-placeholder { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 32px 24px; gap: 12px; min-height: 220px; background: var(--surface); }
+  .cam-placeholder .icon { font-size: 44px; opacity: 0.3; }
+  .cam-placeholder p { font-size: 13px; color: var(--muted); text-align: center; line-height: 1.6; }
+  .btn-cam { display: flex; align-items: center; gap: 8px; background: var(--accent); color: #0d1117; border: none; border-radius: 10px; padding: 11px 22px; font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 600; cursor: pointer; transition: all 0.15s; }
+  .btn-cam:hover { opacity: 0.88; transform: translateY(-1px); }
+  .btn-cam.stop { background: var(--danger); color: #fff; }
+  .cam-controls { display: flex; justify-content: center; padding: 12px 20px; background: var(--surface); border-bottom: 1px solid var(--border); display: none; }
+
+  /* Feedback */
+  .feedback-area { padding: 0 20px; min-height: 72px; display: flex; align-items: center; }
+  .feedback { width: 100%; border-radius: 12px; padding: 14px 16px; font-size: 14px; display: none; gap: 10px; align-items: flex-start; animation: popIn 0.2s cubic-bezier(0.34,1.56,0.64,1); }
+  @keyframes popIn { from{opacity:0;transform:scale(0.92)} to{opacity:1;transform:scale(1)} }
+  .feedback.ok   { display:flex; background:rgba(61,214,140,0.08);  border:1px solid rgba(61,214,140,0.2);  color:var(--green); }
+  .feedback.dup  { display:flex; background:rgba(88,166,255,0.08);  border:1px solid rgba(88,166,255,0.2);  color:var(--accent); }
+  .feedback.err  { display:flex; background:rgba(248,81,73,0.08);   border:1px solid rgba(248,81,73,0.2);   color:var(--danger); }
+  .feedback.warn { display:flex; background:rgba(240,165,0,0.08);   border:1px solid rgba(240,165,0,0.2);   color:var(--orange); }
+  .fb-icon { font-size: 22px; flex-shrink: 0; }
+  .fb-nome { font-weight: 600; font-size: 14px; }
+  .fb-meta { font-size: 11px; opacity: 0.7; margin-top: 2px; font-family: 'DM Mono', monospace; }
+
+  /* Contadores */
+  .counters { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0 20px 16px; }
+  .c-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 20px 16px; text-align: center; }
+  .c-card.green { border-color: rgba(61,214,140,0.2); background: rgba(61,214,140,0.04); }
+  .c-card.orange { border-color: rgba(240,165,0,0.2); background: rgba(240,165,0,0.04); }
+  .c-num { font-family: 'Bebas Neue', sans-serif; font-size: 52px; line-height: 1; }
+  .c-card.green  .c-num { color: var(--green); }
+  .c-card.orange .c-num { color: var(--orange); }
+  .c-label { font-size: 11px; color: var(--muted); margin-top: 4px; line-height: 1.3; }
+  .c-num.pop { animation: pop 0.3s cubic-bezier(0.34,1.56,0.64,1); }
+  @keyframes pop { 0%{transform:scale(1)} 50%{transform:scale(1.18)} 100%{transform:scale(1)} }
+
+  /* Barra de progresso */
+  .progress-wrap { margin: 0 20px 20px; }
+  .progress-label { display: flex; justify-content: space-between; font-family: 'DM Mono', monospace; font-size: 10px; color: var(--muted); margin-bottom: 8px; }
+  .progress-bar { background: var(--surface); border: 1px solid var(--border); border-radius: 99px; height: 10px; overflow: hidden; }
+  .progress-fill { height: 100%; background: linear-gradient(90deg, var(--green), #58d68d); border-radius: 99px; transition: width 0.5s cubic-bezier(0.34,1.56,0.64,1); }
+
+  /* Tabs */
+  .tabs { display: flex; margin: 0 20px 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 3px; }
+  .tab { flex: 1; padding: 8px; text-align: center; font-size: 12px; font-weight: 500; border-radius: 7px; cursor: pointer; transition: all 0.15s; color: var(--muted); }
+  .tab.active { background: var(--bg); color: var(--text); border: 1px solid var(--border); }
+
+  /* Lista */
+  .lista-wrap { margin: 0 20px; flex: 1; }
+  .lista-vazia { padding: 24px; text-align: center; color: var(--dim); font-size: 13px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+  .aluno-row { display: flex; align-items: center; justify-content: space-between; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; margin-bottom: 6px; animation: slideUp 0.2s ease; }
+  @keyframes slideUp { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:translateY(0)} }
+  .aluno-left { display: flex; align-items: center; gap: 10px; }
+  .av { width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: #0d1117; flex-shrink: 0; }
+  .av.conf  { background: linear-gradient(135deg, var(--green), #4ae89e); }
+  .av.pend  { background: linear-gradient(135deg, var(--orange), #f7d774); }
+  .a-nome { font-size: 13px; font-weight: 500; }
+  .a-turma { font-size: 10px; color: var(--muted); font-family: 'DM Mono', monospace; margin-top: 1px; }
+  .a-status { font-family: 'DM Mono', monospace; font-size: 10px; }
+  .a-status.conf { color: var(--green); }
+  .a-status.pend { color: var(--orange); }
+
+  /* Manual */
+  .manual-wrap { margin: 16px 20px 0; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  .manual-label { padding: 8px 14px; font-family: 'DM Mono', monospace; font-size: 9px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.1em; background: var(--surface); border-bottom: 1px solid var(--border); }
+  .manual-row { display: flex; }
+  .manual-input { flex: 1; background: var(--bg); border: none; outline: none; padding: 11px 14px; font-family: 'DM Mono', monospace; font-size: 12px; color: var(--text); }
+  .manual-input::placeholder { color: var(--dim); }
+  .manual-btn { background: none; border: none; border-left: 1px solid var(--border); padding: 0 16px; color: var(--accent); font-size: 18px; cursor: pointer; }
+  .manual-btn:hover { background: rgba(88,166,255,0.08); }
+
+  canvas { display: none; }
+</style>
+</head>
+<body>
+<canvas id="qrCanvas"></canvas>
+<div class="page">
+
+  <div class="topbar">
+    <div class="topbar-left">
+      <span class="tela-tag">Tela 03</span>
+      <span class="tela-nome">Confirmação</span>
+    </div>
+    <div class="live-badge"><div class="live-dot"></div>AO VIVO</div>
+  </div>
+  <div class="escola-strip">EEEM PROF. JOSE VEIGA DA SILVA — MARATAÍZES / ES · 2026</div>
+
+  <!-- Câmera -->
+  <div class="cam-wrap" id="camWrap">
+    <video id="camVideo" playsinline autoplay muted></video>
+    <div class="cam-overlay">
+      <div class="cam-frame"><div class="scan-line"></div></div>
+      <div class="cam-hint">Scan de confirmação — retirada da refeição</div>
+    </div>
+  </div>
+
+  <div class="cam-placeholder" id="camPlaceholder">
+    <div class="icon">✅</div>
+    <p>Ative a câmera para confirmar a retirada da refeição.<br><span style="font-size:12px;color:var(--dim)">Segundo scan: quando o aluno pega o prato.</span></p>
+    <button class="btn-cam" onclick="iniciarCamera()">📷 Ativar câmera</button>
+  </div>
+
+  <div class="cam-controls" id="camControls">
+    <button class="btn-cam stop" onclick="pararCamera()">⏹ Desativar câmera</button>
+  </div>
+
+  <!-- Feedback -->
+  <div class="feedback-area">
+    <div class="feedback" id="feedback">
+      <div class="fb-icon" id="fbIcon"></div>
+      <div>
+        <div class="fb-nome" id="fbNome"></div>
+        <div class="fb-meta" id="fbMeta"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Contadores -->
+  <div class="counters">
+    <div class="c-card green">
+      <div class="c-num" id="numConf">0</div>
+      <div class="c-label">confirmados<br>(pegaram a refeição)</div>
+    </div>
+    <div class="c-card orange">
+      <div class="c-num" id="numPend">0</div>
+      <div class="c-label">pendentes<br>(solicitaram mas não pegaram)</div>
+    </div>
+  </div>
+
+  <!-- Barra de progresso -->
+  <div class="progress-wrap">
+    <div class="progress-label">
+      <span>Progresso de confirmação</span>
+      <span id="pctLabel">0%</span>
+    </div>
+    <div class="progress-bar">
+      <div class="progress-fill" id="progressFill" style="width:0%"></div>
+    </div>
+  </div>
+
+  <!-- Input manual -->
+  <div class="manual-wrap">
+    <div class="manual-label">Entrada manual (leitor USB ou digitação)</div>
+    <div class="manual-row">
+      <input class="manual-input" id="manualInput" type="text" placeholder="Digite o código da carteirinha...">
+      <button class="manual-btn" onclick="processarManual()">✔</button>
+    </div>
+  </div>
+
+  <!-- Tabs + Lista -->
+  <div class="tabs" style="margin-top:16px">
+    <div class="tab active" id="tabConf" onclick="mudarTab('conf')">✅ Confirmados</div>
+    <div class="tab" id="tabPend" onclick="mudarTab('pend')">⏳ Pendentes</div>
+  </div>
+
+  <div class="lista-wrap" id="listaWrap">
+    <div class="lista-vazia" id="listaVazia">Nenhuma confirmação ainda.</div>
+    <div id="listaItems"></div>
+  </div>
+
+</div>
+
+<script>
+  const CHAVE_REG  = 'refeitorio_registros';   // Tela 1: quem solicitou
+  const CHAVE_CONF = 'refeitorio_confirmados';  // Tela 3: quem confirmou
+
+  let confirmados  = JSON.parse(localStorage.getItem(CHAVE_CONF) || '{}');
+  let videoStream  = null;
+  let scanLoop     = null;
+  let cooldown     = false;
+  let tabAtual     = 'conf';
+
+  const video  = document.getElementById('camVideo');
+  const canvas = document.getElementById('qrCanvas');
+  const ctx    = canvas.getContext('2d');
+  const mInput = document.getElementById('manualInput');
+
+  mInput.addEventListener('keydown', e => { if (e.key === 'Enter') processarManual(); });
+
+  function processarManual() {
+    const val = mInput.value.trim();
+    mInput.value = ''; mInput.focus();
+    processarCodigo(val);
+  }
+
+  async function iniciarCamera() {
+    try {
+      videoStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } }
+      });
+      video.srcObject = videoStream;
+      await video.play();
+      document.getElementById('camWrap').classList.add('active');
+      document.getElementById('camPlaceholder').style.display = 'none';
+      document.getElementById('camControls').style.display = 'flex';
+      lerFrame();
+    } catch(e) {
+      mostrarFeedback('err', '❌', 'Câmera bloqueada', 'Toque no cadeado e permita o acesso à câmera.');
+    }
+  }
+
+  function pararCamera() {
+    if (videoStream) videoStream.getTracks().forEach(t => t.stop());
+    cancelAnimationFrame(scanLoop);
+    video.srcObject = null;
+    document.getElementById('camWrap').classList.remove('active');
+    document.getElementById('camPlaceholder').style.display = 'flex';
+    document.getElementById('camControls').style.display = 'none';
+  }
+
+  function lerFrame() {
+    scanLoop = requestAnimationFrame(lerFrame);
+    if (video.readyState !== video.HAVE_ENOUGH_DATA || cooldown) return;
+    canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+    ctx.drawImage(video, 0, 0);
+    const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const qr  = jsQR(img.data, img.width, img.height, { inversionAttempts: 'dontInvert' });
+    if (qr?.data) {
+      cooldown = true;
+      processarCodigo(qr.data);
+      setTimeout(() => { cooldown = false; }, 3000);
+    }
+  }
+
+  function processarCodigo(val) {
+    if (!val) return;
+    const hoje = new Date().toDateString();
+    const registros = JSON.parse(localStorage.getItem(CHAVE_REG) || '{}');
+    const solicitou  = Object.values(registros).find(a => a.codigo === val && a.data === hoje);
+
+    // Já confirmado?
+    if (confirmados[val]) {
+      mostrarFeedback('dup', 'ℹ️', 'Já confirmado: ' + (confirmados[val].nome), 'Refeição já registrada como retirada às ' + confirmados[val].horaConf);
+      return;
+    }
+
+    // Não solicitou?
+    if (!solicitou) {
+      mostrarFeedback('warn', '⚠️', 'Aluno não registrou solicitação', 'Este código não consta na lista de hoje. Verifique na Tela 01.');
+      return;
+    }
+
+    // Confirma!
+    const horaConf = new Date().toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+    confirmados[val] = { ...solicitou, horaConf, tsConf: Date.now() };
+    localStorage.setItem(CHAVE_CONF, JSON.stringify(confirmados));
+    localStorage.setItem('refeitorio_conf_update', Date.now().toString());
+
+    atualizarContadores();
+    renderLista();
+    mostrarFeedback('ok', '✅', solicitou.nome + ' — refeição confirmada!', solicitou.turma + ' · ' + horaConf);
+  }
+
+  function atualizarContadores() {
+    const hoje     = new Date().toDateString();
+    const registros = JSON.parse(localStorage.getItem(CHAVE_REG) || '{}');
+    const total    = Object.values(registros).filter(a => a.data === hoje).length;
+    const conf     = Object.values(confirmados).filter(a => a.data === hoje).length;
+    const pend     = Math.max(0, total - conf);
+    const pct      = total > 0 ? Math.round((conf / total) * 100) : 0;
+
+    const elConf = document.getElementById('numConf');
+    const elPend = document.getElementById('numPend');
+    elConf.textContent = conf;
+    elPend.textContent = pend;
+    elConf.classList.remove('pop'); void elConf.offsetWidth; elConf.classList.add('pop');
+    elPend.classList.remove('pop'); void elPend.offsetWidth; elPend.classList.add('pop');
+
+    document.getElementById('progressFill').style.width = pct + '%';
+    document.getElementById('pctLabel').textContent = pct + '%';
+  }
+
+  function renderLista() {
+    const hoje = new Date().toDateString();
+    const registros = JSON.parse(localStorage.getItem(CHAVE_REG) || '{}');
+    const listaEl  = document.getElementById('listaItems');
+    const vazioEl  = document.getElementById('listaVazia');
+
+    if (tabAtual === 'conf') {
+      const itens = Object.values(confirmados).filter(a => a.data === hoje).sort((a,b) => b.tsConf - a.tsConf);
+      if (itens.length === 0) {
+        vazioEl.style.display = 'block'; vazioEl.textContent = 'Nenhuma confirmação ainda.';
+        listaEl.innerHTML = '';
+      } else {
+        vazioEl.style.display = 'none';
+        listaEl.innerHTML = itens.map(a => `
+          <div class="aluno-row">
+            <div class="aluno-left">
+              <div class="av conf">${a.nome.charAt(0)}</div>
+              <div>
+                <div class="a-nome">${a.nome}</div>
+                <div class="a-turma">${a.turma} · ${a.turno}</div>
+              </div>
+            </div>
+            <div class="a-status conf">✅ ${a.horaConf}</div>
+          </div>`).join('');
+      }
+    } else {
+      const todosHoje = Object.values(registros).filter(a => a.data === hoje);
+      const pendentes = todosHoje.filter(a => !confirmados[a.codigo]);
+      if (pendentes.length === 0) {
+        vazioEl.style.display = 'block'; vazioEl.textContent = 'Todos os alunos já pegaram a refeição! 🎉';
+        listaEl.innerHTML = '';
+      } else {
+        vazioEl.style.display = 'none';
+        listaEl.innerHTML = pendentes.map(a => `
+          <div class="aluno-row">
+            <div class="aluno-left">
+              <div class="av pend">${a.nome.charAt(0)}</div>
+              <div>
+                <div class="a-nome">${a.nome}</div>
+                <div class="a-turma">${a.turma} · ${a.turno}</div>
+              </div>
+            </div>
+            <div class="a-status pend">⏳ pendente</div>
+          </div>`).join('');
+      }
+    }
+  }
+
+  function mudarTab(tab) {
+    tabAtual = tab;
+    document.getElementById('tabConf').className = 'tab' + (tab === 'conf' ? ' active' : '');
+    document.getElementById('tabPend').className = 'tab' + (tab === 'pend' ? ' active' : '');
+    renderLista();
+  }
+
+  function mostrarFeedback(tipo, icon, nome, meta) {
+    const fb = document.getElementById('feedback');
+    fb.className = 'feedback ' + tipo;
+    document.getElementById('fbIcon').textContent = icon;
+    document.getElementById('fbNome').textContent = nome;
+    document.getElementById('fbMeta').textContent = meta;
+    fb.style.display = 'flex';
+    clearTimeout(fb._t);
+    fb._t = setTimeout(() => fb.style.display = 'none', 3500);
+  }
+
+  // Init
+  atualizarContadores();
+  renderLista();
+  setInterval(() => { atualizarContadores(); renderLista(); }, 3000);
+
+  window.addEventListener('storage', e => {
+    if ([CHAVE_REG, CHAVE_CONF, 'refeitorio_update'].includes(e.key)) {
+      confirmados = JSON.parse(localStorage.getItem(CHAVE_CONF) || '{}');
+      atualizarContadores();
+      renderLista();
+    }
+  });
+</script>
+</body>
+</html>

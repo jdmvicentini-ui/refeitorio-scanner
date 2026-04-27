@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Cozinha — Refeitório Scanner</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --border: rgba(255,255,255,0.07);
+    --accent: #f0a500;
+    --accent2: #58a6ff;
+    --green: #3dd68c;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --dim: #30363d;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100dvh;
+    display: flex; flex-direction: column;
+  }
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none; z-index: 0;
+  }
+  .page { position: relative; z-index: 1; flex: 1; display: flex; flex-direction: column; max-width: 480px; margin: 0 auto; width: 100%; }
+
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(13,17,23,0.9);
+    backdrop-filter: blur(12px);
+    position: sticky; top: 0; z-index: 10;
+  }
+  .topbar-left { display: flex; align-items: center; gap: 10px; }
+  .tela-tag {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px; font-weight: 500;
+    color: var(--accent);
+    background: rgba(240,165,0,0.1);
+    border: 1px solid rgba(240,165,0,0.2);
+    border-radius: 4px;
+    padding: 3px 8px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .tela-nome { font-family: 'Bebas Neue', sans-serif; font-size: 20px; letter-spacing: 0.05em; }
+  .live-badge { display: flex; align-items: center; gap: 5px; font-family: 'DM Mono', monospace; font-size: 10px; color: var(--accent); }
+  .live-dot { width: 6px; height: 6px; background: var(--accent); border-radius: 50%; animation: pulse 1.5s ease infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  .escola-strip { padding: 8px 20px; font-family: 'DM Mono', monospace; font-size: 10px; color: var(--dim); letter-spacing: 0.06em; border-bottom: 1px solid var(--border); }
+
+  /* Hero gigante */
+  .hero {
+    margin: 24px 20px;
+    background: var(--surface);
+    border: 1px solid rgba(240,165,0,0.15);
+    border-radius: 20px;
+    padding: 36px 28px;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+  .hero::before {
+    content: '';
+    position: absolute;
+    top: -60px; left: 50%; transform: translateX(-50%);
+    width: 300px; height: 300px;
+    background: radial-gradient(circle, rgba(240,165,0,0.07) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .hero-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px; color: var(--accent);
+    text-transform: uppercase; letter-spacing: 0.14em;
+    margin-bottom: 12px;
+  }
+  .hero-num {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 120px; line-height: 1;
+    color: var(--accent);
+    text-shadow: 0 0 60px rgba(240,165,0,0.3);
+    transition: all 0.3s cubic-bezier(0.34,1.56,0.64,1);
+  }
+  .hero-num.pop { animation: bigPop 0.35s cubic-bezier(0.34,1.56,0.64,1); }
+  @keyframes bigPop { 0%{transform:scale(1)} 50%{transform:scale(1.12)} 100%{transform:scale(1)} }
+  .hero-unit { font-size: 16px; color: var(--muted); margin-top: 4px; }
+  .hero-update { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--dim); margin-top: 12px; }
+
+  /* Atualização */
+  .update-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: rgba(61,214,140,0.08);
+    border: 1px solid rgba(61,214,140,0.2);
+    border-radius: 20px; padding: 4px 12px;
+    font-family: 'DM Mono', monospace;
+    font-size: 10px; color: var(--green);
+    animation: fadeIn 0.3s ease;
+    margin-top: 12px;
+  }
+  .update-dot { width: 5px; height: 5px; background: var(--green); border-radius: 50%; animation: pulse 1.2s ease infinite; }
+  @keyframes fadeIn { from{opacity:0} to{opacity:1} }
+
+  /* Grid de turmas */
+  .section-title {
+    padding: 0 20px 10px;
+    font-family: 'DM Mono', monospace;
+    font-size: 10px; color: var(--muted);
+    text-transform: uppercase; letter-spacing: 0.12em;
+  }
+
+  .turmas-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 20px 20px; }
+  .turma-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px;
+    transition: border-color 0.2s;
+  }
+  .turma-card.has-data { border-color: rgba(240,165,0,0.2); }
+  .turma-nome { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+  .turma-num { font-family: 'Bebas Neue', sans-serif; font-size: 40px; color: var(--text); line-height: 1.1; }
+  .turma-num.has { color: var(--accent); }
+  .turma-sub { font-size: 11px; color: var(--dim); margin-top: 2px; }
+
+  /* Relógio */
+  .relogio-wrap {
+    margin: 0 20px 20px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px 20px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .rel-label { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.1em; }
+  .rel-hora { font-family: 'Bebas Neue', sans-serif; font-size: 28px; color: var(--accent2); letter-spacing: 0.05em; }
+  .rel-data { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--muted); }
+
+  /* Lista recente */
+  .lista-recente { margin: 0 20px; }
+  .aluno-row {
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 14px;
+    margin-bottom: 6px;
+  }
+  .aluno-left { display: flex; align-items: center; gap: 10px; }
+  .av { width: 30px; height: 30px; border-radius: 50%; background: linear-gradient(135deg, var(--accent), var(--accent2)); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: #0d1117; flex-shrink: 0; }
+  .a-nome { font-size: 13px; font-weight: 500; }
+  .a-turma { font-size: 10px; color: var(--muted); font-family: 'DM Mono', monospace; margin-top: 1px; }
+  .a-hora { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--dim); }
+  .lista-vazia { padding: 20px; text-align: center; color: var(--dim); font-size: 13px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="topbar">
+    <div class="topbar-left">
+      <span class="tela-tag">Tela 02</span>
+      <span class="tela-nome">Cozinha</span>
+    </div>
+    <div class="live-badge"><div class="live-dot"></div>TEMPO REAL</div>
+  </div>
+
+  <div class="escola-strip">EEEM PROF. JOSE VEIGA DA SILVA — MARATAÍZES / ES · 2026</div>
+
+  <!-- Hero -->
+  <div class="hero">
+    <div class="hero-label">🍽️ Refeições solicitadas hoje</div>
+    <div class="hero-num" id="heroNum">0</div>
+    <div class="hero-unit">alunos para preparar</div>
+    <div id="updateBadge" style="display:none" class="update-badge">
+      <div class="update-dot"></div>
+      <span id="updateHora">atualizado agora</span>
+    </div>
+    <div class="hero-update" id="heroUpdate">Aguardando registros da Tela 01...</div>
+  </div>
+
+  <!-- Relógio -->
+  <div class="relogio-wrap">
+    <div>
+      <div class="rel-label">Horário atual</div>
+      <div class="rel-hora" id="relHora">--:--:--</div>
+    </div>
+    <div style="text-align:right">
+      <div class="rel-data" id="relData"></div>
+      <div style="font-family:'DM Mono',monospace;font-size:10px;color:var(--dim);margin-top:4px" id="relDia"></div>
+    </div>
+  </div>
+
+  <!-- Por turma -->
+  <div class="section-title">Por turma</div>
+  <div class="turmas-grid" id="turmasGrid">
+    <div class="turma-card">
+      <div class="turma-nome">Sem dados</div>
+      <div class="turma-num">—</div>
+      <div class="turma-sub">aguardando...</div>
+    </div>
+  </div>
+
+  <!-- Últimos registros -->
+  <div class="section-title" style="margin-top:4px">Últimos registrados</div>
+  <div class="lista-recente" id="listaRecente">
+    <div class="lista-vazia">Nenhum aluno registrado ainda.</div>
+  </div>
+
+</div>
+
+<script>
+  const CHAVE = 'refeitorio_registros';
+
+  function tick() {
+    const n = new Date();
+    document.getElementById('relHora').textContent = n.toLocaleTimeString('pt-BR');
+    document.getElementById('relData').textContent = n.toLocaleDateString('pt-BR', {day:'2-digit', month:'long', year:'numeric'});
+    document.getElementById('relDia').textContent  = n.toLocaleDateString('pt-BR', {weekday:'long'}).toUpperCase();
+  }
+  tick(); setInterval(tick, 1000);
+
+  function carregar() {
+    const hoje = new Date().toDateString();
+    const all  = JSON.parse(localStorage.getItem(CHAVE) || '{}');
+    const alunos = Object.values(all).filter(a => a.data === hoje);
+
+    // Hero
+    const heroEl = document.getElementById('heroNum');
+    const prev = parseInt(heroEl.textContent) || 0;
+    heroEl.textContent = alunos.length;
+    if (alunos.length !== prev) {
+      heroEl.classList.remove('pop'); void heroEl.offsetWidth; heroEl.classList.add('pop');
+      const badge = document.getElementById('updateBadge');
+      badge.style.display = 'inline-flex';
+      document.getElementById('updateHora').textContent = 'atualizado às ' + new Date().toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'});
+      document.getElementById('heroUpdate').textContent = '';
+    }
+    if (alunos.length === 0) document.getElementById('heroUpdate').textContent = 'Aguardando registros da Tela 01...';
+
+    // Por turma
+    const turmas = {};
+    alunos.forEach(a => {
+      const t = a.turma || '—';
+      turmas[t] = (turmas[t] || 0) + 1;
+    });
+    const grid = document.getElementById('turmasGrid');
+    const entries = Object.entries(turmas);
+    if (entries.length === 0) {
+      grid.innerHTML = '<div class="turma-card"><div class="turma-nome">Sem dados</div><div class="turma-num">—</div><div class="turma-sub">aguardando...</div></div>';
+    } else {
+      grid.innerHTML = entries.map(([t, n]) => `
+        <div class="turma-card has-data">
+          <div class="turma-nome">${t}</div>
+          <div class="turma-num has">${n}</div>
+          <div class="turma-sub">${n === 1 ? '1 aluno' : n + ' alunos'}</div>
+        </div>`).join('');
+    }
+
+    // Últimos 5
+    const recentes = alunos.sort((a,b) => b.ts - a.ts).slice(0, 5);
+    const lista = document.getElementById('listaRecente');
+    if (recentes.length === 0) {
+      lista.innerHTML = '<div class="lista-vazia">Nenhum aluno registrado ainda.</div>';
+    } else {
+      lista.innerHTML = recentes.map(a => `
+        <div class="aluno-row">
+          <div class="aluno-left">
+            <div class="av">${a.nome.charAt(0)}</div>
+            <div>
+              <div class="a-nome">${a.nome}</div>
+              <div class="a-turma">${a.turma} · ${a.turno}</div>
+            </div>
+          </div>
+          <div class="a-hora">${a.hora}</div>
+        </div>`).join('');
+    }
+  }
+
+  carregar();
+  setInterval(carregar, 2000);
+
+  // Escuta atualizações da Tela 01
+  window.addEventListener('storage', e => {
+    if (e.key === 'refeitorio_update' || e.key === CHAVE) carregar();
+  });
+</script>
+</body>
+</html>
